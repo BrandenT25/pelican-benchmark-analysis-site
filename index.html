@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pelican/OSDF Benchmark Variance &amp; Clustering Analysis</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="data.js"></script>
+<style>
+  :root {
+    --black: #000000;
+    --white: #ffffff;
+    --gray-line: #cccccc;
+    --gray-text: #555555;
+    --gray-fill: #888888;
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    color: var(--black);
+    background: var(--white);
+    margin: 0;
+    padding: 0;
+    line-height: 1.55;
+  }
+  header {
+    border-bottom: 2px solid var(--black);
+    padding: 40px 24px 24px;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  header h1 {
+    font-size: 1.8rem;
+    margin: 0 0 8px;
+    font-weight: normal;
+  }
+  header p.meta {
+    color: var(--gray-text);
+    font-size: 0.9rem;
+    margin: 0;
+  }
+  main {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px;
+  }
+  section {
+    margin-bottom: 56px;
+    padding-bottom: 40px;
+    border-bottom: 1px solid var(--gray-line);
+  }
+  section:last-of-type { border-bottom: none; }
+  h2 {
+    font-size: 1.3rem;
+    font-weight: normal;
+    border-bottom: 1px solid var(--black);
+    padding-bottom: 6px;
+    margin-top: 0;
+  }
+  h3 {
+    font-size: 1.05rem;
+    font-weight: normal;
+    margin-top: 28px;
+  }
+  p { font-size: 0.98rem; }
+  .finding-box {
+    border: 1px solid var(--black);
+    padding: 16px 20px;
+    margin: 20px 0;
+    background: #fafafa;
+  }
+  .finding-box p:first-child { margin-top: 0; }
+  .finding-box p:last-child { margin-bottom: 0; }
+  table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 16px 0;
+    font-size: 0.9rem;
+  }
+  th, td {
+    border: 1px solid var(--black);
+    padding: 6px 10px;
+    text-align: right;
+  }
+  th:first-child, td:first-child { text-align: left; }
+  th { background: #f0f0f0; font-weight: normal; }
+  .chart-wrap {
+    margin: 24px 0;
+    padding: 16px;
+    border: 1px solid var(--gray-line);
+  }
+  .chart-wrap canvas { max-height: 340px; }
+  .caption {
+    font-size: 0.85rem;
+    color: var(--gray-text);
+    margin-top: 8px;
+  }
+  .two-col {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 700px) {
+    .two-col { grid-template-columns: 1fr; }
+  }
+  nav {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 16px 24px 0;
+    font-size: 0.85rem;
+  }
+  nav a {
+    color: var(--black);
+    margin-right: 16px;
+    text-decoration: none;
+    border-bottom: 1px solid var(--black);
+  }
+  footer {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px;
+    font-size: 0.8rem;
+    color: var(--gray-text);
+    border-top: 1px solid var(--gray-line);
+  }
+  .stat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+    margin: 16px 0;
+  }
+  .stat-card {
+    border: 1px solid var(--black);
+    padding: 12px 14px;
+  }
+  .stat-card .label { font-size: 0.8rem; color: var(--gray-text); }
+  .stat-card .value { font-size: 1.3rem; }
+  @media (max-width: 700px) {
+    .stat-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Pelican/OSDF Benchmark Variance &amp; Clustering Analysis</h1>
+  <p class="meta">NSF REU, Purdue RCAC &mdash; Anvil HPC. Re-analysis requested by Brian Bockelman (Pelican Platform PI): report spread alongside every mean, and check raw per-run data for clustering that an averaged number could hide.</p>
+</header>
+
+<nav>
+  <a href="#overview">Overview</a>
+  <a href="#b1">Benchmark 1: Cache/TTFB</a>
+  <a href="#b2">Benchmark 2: Streaming</a>
+  <a href="#finding">Main Finding</a>
+  <a href="#methodology">Methodology</a>
+</nav>
+
+<main>
+
+<section id="overview">
+  <h2>Overview</h2>
+  <p>Original benchmark results reported averages only. This re-analysis computes standard deviation and coefficient of variation for every condition across two benchmarks, and checks each condition's raw per-run distribution for clustering or bimodal behavior that a single mean could hide.</p>
+  <p>Benchmark 3 (ResNet-50/ImageNet IO benchmark) is excluded from this analysis. Its Pelican leg never executed &mdash; blocked by a tarball-packaging issue in the substitute dataset &mdash; so there is no comparable per-run data to analyze.</p>
+  <p>Two benchmarks, three conditions each, 50 runs per condition. All numbers below are computed directly from the raw per-run data, not read off summary charts.</p>
+</section>
+
+<section id="b1">
+  <h2>Benchmark 1 &mdash; Cache / Time-to-First-Byte</h2>
+  <p>Three conditions, 50 runs each: local Lustre, Pelican cold cache, Pelican warm cache.</p>
+
+  <div class="stat-grid" id="b1-stats"></div>
+
+  <div class="chart-wrap">
+    <canvas id="b1-lines"></canvas>
+    <p class="caption">Fig. 1 &mdash; TTFB per run, all three conditions. Cold cache (gray) is both slowest and most volatile.</p>
+  </div>
+
+  <h3>Is cold-cache volatility bimodal?</h3>
+  <p>Cold cache has the widest spread of any condition (coefficient of variation &asymp; 0.83). Given the clustering finding in Benchmark 2 below, the same check was run here: sort the 50 cold-cache runs and look for a natural break.</p>
+
+  <div class="chart-wrap">
+    <canvas id="b1-hist"></canvas>
+    <p class="caption">Fig. 2 &mdash; Cold-cache TTFB distribution, binned. A smooth, continuous long tail &mdash; not two separated clusters.</p>
+  </div>
+
+  <div class="finding-box">
+    <p><strong>Result: not bimodal.</strong> The distribution is a continuous long tail (roughly 52% of runs in the fastest bin, tapering smoothly to 12% in the slowest). There is no clean gap separating a fast group from a slow group the way Benchmark 2 shows. This is a legitimate negative finding &mdash; high variance does not automatically mean clustering.</p>
+  </div>
+</section>
+
+<section id="b2">
+  <h2>Benchmark 2 &mdash; Download-First vs. Streaming</h2>
+  <p>Three conditions, 50 runs each: local streaming, Pelican streaming, download-first (local).</p>
+
+  <div class="stat-grid" id="b2-stats"></div>
+
+  <div class="chart-wrap">
+    <canvas id="b2-lines"></canvas>
+    <p class="caption">Fig. 3 &mdash; Total time per run, in original run order, local streaming vs. Pelican streaming. Pelican streaming visibly steps up partway through.</p>
+  </div>
+</section>
+
+<section id="finding">
+  <h2>Main Finding: Pelican Streaming Is Genuinely Bimodal</h2>
+  <p>Sorting the 50 Pelican-streaming runs by total time reveals a clean gap between 2.16s and 2.86s &mdash; nothing falls in between. This splits the data into two real clusters, not a handful of outliers dragging up the mean.</p>
+
+  <div class="stat-grid" id="cluster-stats"></div>
+
+  <div class="chart-wrap">
+    <canvas id="b2-sorted"></canvas>
+    <p class="caption">Fig. 4 &mdash; Pelican-streaming runs sorted by total time. The jump at run 30 is the cluster boundary.</p>
+  </div>
+
+  <h3>The cluster boundary lines up with run order</h3>
+  <p>This is not a coincidence of sorting. The first 30 runs by task/run index fall entirely in the fast cluster; the last 20 fall entirely in the slow cluster. Something changed partway through the run.</p>
+
+  <div class="chart-wrap">
+    <canvas id="b2-runorder"></canvas>
+    <p class="caption">Fig. 5 &mdash; Same data, in original run order (not sorted). The step-change lands exactly at run 30.</p>
+  </div>
+
+  <h3>The gap is streaming time, not compute time</h3>
+  <p>Splitting each run into compute time and stream time shows the slowdown is almost entirely in the streaming leg. Compute time barely moves between clusters; stream time roughly quadruples.</p>
+
+  <div class="chart-wrap">
+    <canvas id="b2-breakdown"></canvas>
+    <p class="caption">Fig. 6 &mdash; Average compute time vs. stream time, fast cluster vs. slow cluster.</p>
+  </div>
+
+  <div class="finding-box">
+    <p><strong>Compute time:</strong> 0.397s (fast cluster) vs. 0.324s (slow cluster) &mdash; nearly identical.</p>
+    <p><strong>Stream time:</strong> 0.802s (fast cluster) vs. 3.368s (slow cluster) &mdash; a ~4.2x jump.</p>
+    <p>This pattern is consistent with cache eviction, connection pool exhaustion, or cache cooling under sustained load. The data shows something changed partway through the run; it does not by itself pin down which of these mechanisms is the cause.</p>
+  </div>
+</section>
+
+<section id="methodology">
+  <h2>Methodology</h2>
+  <p>Raw per-run data (50 runs per condition) was exported from the original benchmark scripts. Descriptive statistics &mdash; mean, median, standard deviation, coefficient of variation &mdash; were computed for every condition in both benchmarks. Every condition's raw run sequence was checked for bimodal or clustered behavior by sorting the runs and scanning for a gap significantly larger than the typical run-to-run difference.</p>
+  <p>Benchmark 3 (ResNet-50/ImageNet-1k, S3 vs. local GPFS/Lustre) is not included here because its Pelican leg was blocked before execution (see Overview) and there is no per-run Pelican data to check.</p>
+</section>
+
+</main>
+
+<footer>
+  NSF REU, Summer 2026 &mdash; Purdue Rosen Center for Advanced Computing (RCAC), Anvil HPC. Pelican/OSDF federated data delivery benchmarking.
+</footer>
+
+<script src="charts.js"></script>
+</body>
+</html>
