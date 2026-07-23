@@ -40,8 +40,8 @@
     const card = document.createElement('div');
     card.className = 'stat-card';
     card.innerHTML = `<div class="label">${c.label}</div>
-      <div class="value">${fmt(mean(arr))}s &plusmn; ${fmt(stdev(arr))}s</div>
-      <div class="label">CoV ${fmt(cov(arr), 2)} &middot; median ${fmt(median(arr))}s</div>`;
+      <div class="value">${fmt(mean(arr))}s (+/- ${fmt(stdev(arr))}s)</div>
+      <div class="label">CoV ${fmt(cov(arr), 2)}, median ${fmt(median(arr))}s</div>`;
     b1StatsEl.appendChild(card);
   });
 
@@ -76,7 +76,7 @@
       const idx = Math.min(Math.floor((v - mn) / width), nBins - 1);
       counts[idx]++;
     });
-    const labels = counts.map((_, i) => `${fmt(mn + i * width, 2)}–${fmt(mn + (i + 1) * width, 2)}s`);
+    const labels = counts.map((_, i) => `${fmt(mn + i * width, 2)} to ${fmt(mn + (i + 1) * width, 2)}s`);
     new Chart(document.getElementById('b1-hist'), {
       type: 'bar',
       data: {
@@ -113,8 +113,8 @@
     const card = document.createElement('div');
     card.className = 'stat-card';
     card.innerHTML = `<div class="label">${c.label}</div>
-      <div class="value">${fmt(mean(c.arr))}s &plusmn; ${fmt(stdev(c.arr))}s</div>
-      <div class="label">CoV ${fmt(cov(c.arr), 2)} &middot; median ${fmt(median(c.arr))}s</div>`;
+      <div class="value">${fmt(mean(c.arr))}s (+/- ${fmt(stdev(c.arr))}s)</div>
+      <div class="label">CoV ${fmt(cov(c.arr), 2)}, median ${fmt(median(c.arr))}s</div>`;
     b2StatsEl.appendChild(card);
   });
 
@@ -161,7 +161,7 @@
   [
     { label: 'Fast cluster', n: fastVals.length, m: mean(fastVals) },
     { label: 'Slow cluster', n: slowVals.length, m: mean(slowVals) },
-    { label: 'Gap (boundary)', n: null, m: null, custom: `${fmt(boundary.lo)}s – ${fmt(boundary.hi)}s` }
+    { label: 'Gap (boundary)', n: null, m: null, custom: `${fmt(boundary.lo)}s to ${fmt(boundary.hi)}s` }
   ].forEach(c => {
     const card = document.createElement('div');
     card.className = 'stat-card';
